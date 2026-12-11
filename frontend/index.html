@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Healthcare Portal &amp; API Console</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span class="brand-badge" aria-hidden="true">+</span>
+      <div>
+        <h1>Healthcare Backend</h1>
+        <p class="subtitle">Django + DRF + PostgreSQL + JWT</p>
+      </div>
+    </div>
+
+    <div class="mode-switcher" role="tablist" aria-label="Interface Mode">
+      <button type="button" role="tab" id="mode-app-btn" aria-selected="true" class="mode-btn">
+        App View (Buttons)
+      </button>
+      <button type="button" role="tab" id="mode-api-btn" aria-selected="false" class="mode-btn">
+        API Console (Postman)
+      </button>
+    </div>
+
+    <div class="auth-bar">
+      <button type="button" id="reload-all-btn" class="btn btn-secondary btn-sm-inline" title="Reload data">
+        &#8635; Reload
+      </button>
+      <div id="auth-status" class="auth-pill auth-pill--out" role="status" aria-live="polite">
+        Not signed in
+      </div>
+      <button type="button" id="logout-btn" class="btn btn-ghost btn-sm-inline" hidden>Log out</button>
+    </div>
+  </header>
+
+  <div id="toast-banner" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- =========================================================
+       MODE 1: APP VIEW (STARTS WITH LOGIN / REGISTER)
+       ========================================================= -->
+  <main id="view-app" role="tabpanel" aria-labelledby="mode-app-btn" class="container">
+    <!-- Auth Gate (Shown when logged out) -->
+    <section id="app-auth-gate" class="auth-gate">
+      <div class="auth-card">
+        <div class="auth-switch" role="tablist" aria-label="Sign in or Register">
+          <button type="button" role="tab" id="gate-login-tab" aria-selected="true" class="tab-btn">Sign In</button>
+          <button type="button" role="tab" id="gate-register-tab" aria-selected="false" class="tab-btn">Create Account</button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="app-login-form" role="tabpanel" aria-labelledby="gate-login-tab">
+          <h2>Welcome Back</h2>
+          <p class="muted">Sign in to manage your patients, doctors, and assignments.</p>
+          <div class="field">
+            <label for="app-login-email">Email <span aria-hidden="true">*</span></label>
+            <input id="app-login-email" name="email" type="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+          </div>
+          <div class="field">
+            <label for="app-login-password">Password <span aria-hidden="true">*</span></label>
+            <div class="password-row">
+              <input id="app-login-password" name="password" type="password" autocomplete="current-password" required>
+              <button type="button" class="btn btn-ghost toggle-pw" data-target="app-login-password" aria-pressed="false">Show</button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">Sign In</button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="app-register-form" role="tabpanel" aria-labelledby="gate-register-tab" hidden>
+          <h2>Create Account</h2>
+          <p class="muted">Register a new healthcare account to get started.</p>
+          <div class="field">
+            <label for="app-reg-name">Full Name <span aria-hidden="true">*</span></label>
+            <input id="app-reg-name" name="name" type="text" autocomplete="name" required>
+          </div>
+          <div class="field">
+            <label for="app-reg-email">Email <span aria-hidden="true">*</span></label>
+            <input id="app-reg-email" name="email" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+          </div>
+          <div class="field">
+            <label for="app-reg-password">Password <span aria-hidden="true">*</span></label>
+            <div class="password-row">
+              <input id="app-reg-password" name="password" type="password" autocomplete="new-password" minlength="8" aria-describedby="app-pw-hint" required>
+              <button type="button" class="btn btn-ghost toggle-pw" data-target="app-reg-password" aria-pressed="false">Show</button>
+            </div>
+            <span id="app-pw-hint" class="hint">Minimum 8 characters.</span>
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">Create Account &amp; Sign In</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Authenticated Dashboard (Shown after login) -->
+    <section id="app-dashboard" hidden>
+      <div class="stats-row">
+        <div class="stat-card">
+          <span class="stat-label">My Patients</span>
+          <strong id="stat-patients" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Doctors Directory</span>
+          <strong id="stat-doctors" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Assigned Mappings</span>
+          <strong id="stat-mappings" class="stat-value">0</strong>
+        </div>
+      </div>
+
+      <div class="tablist" role="tablist" aria-label="Dashboard Sections">
+        <button type="button" role="tab" id="dash-tab-patients" aria-selected="true" class="tab-btn">Patients</button>
+        <button type="button" role="tab" id="dash-tab-doctors" aria-selected="false" class="tab-btn">Doctors</button>
+        <button type="button" role="tab" id="dash-tab-mappings" aria-selected="false" class="tab-btn">Assign Doctors</button>
+      </div>
+
+      <!-- Patients Dashboard -->
+      <div id="dash-panel-patients" role="tabpanel" aria-labelledby="dash-tab-patients" class="dash-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2>My Patients</h2>
+            <button type="button" id="dash-refresh-patients" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+          <div id="dash-patients-list" class="records-list"></div>
+        </div>
+
+        <div class="card">
+          <h2 id="dash-patient-heading">Add New Patient</h2>
+          <form id="dash-patient-form">
+            <input type="hidden" id="dash-patient-edit-id" value="">
+            <div class="grid-2">
+              <div class="field">
+                <label for="dash-patient-name">Name <span aria-hidden="true">*</span></label>
+                <input id="dash-patient-name" name="name" type="text" required>
+              </div>
+              <div class="field">
+                <label for="dash-patient-age">Age <span aria-hidden="true">*</span></label>
+                <input id="dash-patient-age" name="age" type="number" min="0" max="150" required>
+              </div>
+            </div>
+            <fieldset class="radio-group">
+              <legend>Gender <span aria-hidden="true">*</span></legend>
+              <label class="radio-label"><input type="radio" name="gender" value="Male" checked> Male</label>
+              <label class="radio-label"><input type="radio" name="gender" value="Female"> Female</label>
+              <label class="radio-label"><input type="radio" name="gender" value="Other"> Other</label>
+            </fieldset>
+            <div class="grid-2">
+              <div class="field">
+                <label for="dash-patient-email">Email</label>
+                <input id="dash-patient-email" name="email" type="email" autocapitalize="none" autocorrect="off" spellcheck="false">
+              </div>
+              <div class="field">
+                <label for="dash-patient-phone">Phone</label>
+                <input id="dash-patient-phone" name="phone" type="tel" autocomplete="tel">
+              </div>
+            </div>
+            <div class="field">
+              <label for="dash-patient-address">Address</label>
+              <textarea id="dash-patient-address" name="address" rows="2"></textarea>
+            </div>
+            <div class="field">
+              <label for="dash-patient-history">Medical History</label>
+              <textarea id="dash-patient-history" name="medical_history" rows="2"></textarea>
+            </div>
+            <div class="btn-row">
+              <button type="submit" id="dash-patient-submit" class="btn btn-primary">Save Patient</button>
+              <button type="button" id="dash-patient-cancel" class="btn btn-ghost" hidden>Cancel Edit</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Doctors Dashboard -->
+      <div id="dash-panel-doctors" role="tabpanel" aria-labelledby="dash-tab-doctors" class="dash-grid" hidden>
+        <div class="card">
+          <div class="card-header">
+            <h2>Doctors Directory</h2>
+            <button type="button" id="dash-refresh-doctors" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+          <div id="dash-doctors-list" class="records-list"></div>
+        </div>
+
+        <div class="card">
+          <h2 id="dash-doctor-heading">Add New Doctor</h2>
+          <form id="dash-doctor-form">
+            <input type="hidden" id="dash-doctor-edit-id" value="">
+            <div class="grid-2">
+              <div class="field">
+                <label for="dash-doctor-name">Name <span aria-hidden="true">*</span></label>
+                <input id="dash-doctor-name" name="name" type="text" required>
+              </div>
+              <div class="field">
+                <label for="dash-doctor-spec">Specialization <span aria-hidden="true">*</span></label>
+                <input id="dash-doctor-spec" name="specialization" type="text" required>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="dash-doctor-email">Email</label>
+                <input id="dash-doctor-email" name="email" type="email" autocapitalize="none" autocorrect="off" spellcheck="false">
+              </div>
+              <div class="field">
+                <label for="dash-doctor-phone">Phone</label>
+                <input id="dash-doctor-phone" name="phone" type="tel" autocomplete="tel">
+              </div>
+            </div>
+            <div class="field">
+              <label for="dash-doctor-exp">Experience (Years)</label>
+              <input id="dash-doctor-exp" name="experience_years" type="number" min="0" max="80" value="0">
+            </div>
+            <div class="btn-row">
+              <button type="submit" id="dash-doctor-submit" class="btn btn-primary">Save Doctor</button>
+              <button type="button" id="dash-doctor-cancel" class="btn btn-ghost" hidden>Cancel Edit</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Mappings Dashboard -->
+      <div id="dash-panel-mappings" role="tabpanel" aria-labelledby="dash-tab-mappings" class="dash-grid" hidden>
+        <div class="card">
+          <div class="card-header">
+            <h2>Patient-Doctor Assignments</h2>
+            <button type="button" id="dash-refresh-mappings" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+          <div id="dash-mappings-list" class="records-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>Assign Doctor to Patient</h2>
+          <form id="dash-mapping-form">
+            <div class="field">
+              <label for="dash-map-patient">Select Patient <span aria-hidden="true">*</span></label>
+              <select id="dash-map-patient" name="patient" required></select>
+            </div>
+            <div class="field">
+              <label for="dash-map-doctor">Select Doctor <span aria-hidden="true">*</span></label>
+              <select id="dash-map-doctor" name="doctor" required></select>
+            </div>
+            <div class="field">
+              <label for="dash-map-notes">Notes</label>
+              <textarea id="dash-map-notes" name="notes" rows="2"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Assign Doctor</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       MODE 2: API CONSOLE (POSTMAN-STYLE + GUIDED JOURNEY)
+       ========================================================= -->
+  <main id="view-api" role="tabpanel" aria-labelledby="mode-api-btn" class="api-workspace" hidden>
+    <aside class="card api-sidebar" aria-label="API Endpoints Journey">
+      <div class="journey-header">
+        <div class="journey-title-row">
+          <h2>API Walkthrough</h2>
+          <span id="journey-count" class="journey-badge">0 / 15</span>
+        </div>
+        <div class="progress-track" aria-hidden="true">
+          <div id="journey-progress-bar" class="progress-fill"></div>
+        </div>
+        <div class="journey-actions">
+          <button type="button" id="journey-next-btn" class="btn btn-primary btn-sm-inline">Next Step &rarr;</button>
+          <button type="button" id="journey-reset-btn" class="btn btn-ghost btn-sm-inline">Reset</button>
+        </div>
+      </div>
+      <div id="api-endpoint-list" class="endpoint-groups"></div>
+    </aside>
+
+    <section class="api-main">
+      <div class="card">
+        <form id="postman-form">
+          <div class="request-bar">
+            <select id="pm-method" name="method" aria-label="HTTP Method">
+              <option value="GET">GET</option>
+              <option value="POST">POST</option>
+              <option value="PUT">PUT</option>
+              <option value="DELETE">DELETE</option>
+            </select>
+            <input id="pm-url" name="url" type="text" value="/api/auth/login/" aria-label="Request URL" autocorrect="off" autocapitalize="none" spellcheck="false" required>
+            <button type="submit" class="btn btn-primary">Send</button>
+          </div>
+
+          <div class="field">
+            <label for="pm-token">Bearer JWT Token (auto-filled after Register/Login)</label>
+            <input id="pm-token" name="token" type="text" placeholder="Paste access token or sign in via /api/auth/login/" autocorrect="off" autocapitalize="none" spellcheck="false">
+          </div>
+
+          <div class="field">
+            <label for="pm-body">JSON Request Body</label>
+            <textarea id="pm-body" name="body" rows="8" spellcheck="false">{
+  "email": "john@example.com",
+  "password": "StrongPassword123!"
+}</textarea>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Response</h2>
+          <div class="inspector-meta">
+            <span id="pm-status" class="status-badge" hidden></span>
+            <span id="pm-time" class="time-badge" hidden></span>
+          </div>
+          <div class="btn-row" style="margin-left: auto;">
+            <button type="button" id="pm-clear-resp-btn" class="btn btn-ghost btn-sm-inline">Clear</button>
+            <button type="button" id="pm-copy-btn" class="btn btn-ghost btn-sm-inline">Copy JSON</button>
+          </div>
+        </div>
+        <pre id="pm-response" class="code-box" role="region" aria-live="polite">No response yet — click Send to test this endpoint.</pre>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
+
